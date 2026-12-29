@@ -93,3 +93,25 @@ def test_login_raises_on_missing_token(auth):
         )
         with pytest.raises(RuntimeError, match="missing 'Token' field"):
             auth.login()
+
+
+def test_current_web_login_route_and_private_logs(auth, caplog):
+    caplog.set_level("DEBUG")
+    with patch.object(auth, "_session") as session:
+        session.post.return_value = _make_mock_response({"Token": "private-token"}, text="private-body")
+        assert auth.login() == "private-token"
+        assert session.post.call_args.args[0] == "https://ebok.myorlen.pl/auth/login-v3?api-version=3.0"
+    assert "private-token" not in caplog.text
+    assert "private-body" not in caplog.text
+    assert "testuser" not in caplog.text
+
+
+def test_html_login_does_not_expose_session(auth, caplog):
+    with patch.object(auth, "_session") as session:
+        response = _make_mock_response(text="<html>private-body</html>")
+        response.headers = {"Set-Cookie": "private-cookie"}
+        response.json.side_effect = ValueError()
+        session.post.return_value = response
+        with pytest.raises(RuntimeError, match="non-JSON") as error:
+            auth.login()
+    assert "private-" not in caplog.text + str(error.value)

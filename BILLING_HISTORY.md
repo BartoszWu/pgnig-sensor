@@ -1,7 +1,7 @@
 # Invoice-period history extension
 
 This branch is based on upstream v3.1.7 and identifies itself as
-`3.1.7+history.2`. It is a local extension, not an upstream stable release.
+`3.1.7+history.3`. It is a local extension, not an upstream stable release.
 
 The cost sensor exposes `billing_history`: up to 12 documents from the invoice
 list the existing coordinator has already fetched. The API's first page is
