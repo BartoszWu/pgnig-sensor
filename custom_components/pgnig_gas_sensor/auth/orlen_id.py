@@ -250,15 +250,11 @@ class OrlenIDAuth(AuthMethod):
     def _init_session(self) -> None:
         _LOGGER.debug("Initializing session with GET %s", BASE_URL)
         resp = self._session.get(BASE_URL, timeout=30)
-        _LOGGER.debug(
-            "Session init status: %s, cookies: %s",
-            resp.status_code,
-            dict(self._session.cookies),
-        )
+        _LOGGER.debug("Session init status: %s", resp.status_code)
 
     def _fetch_auth_token(self) -> str:
         auth_token_url = (
-            f"{BASE_URL}/auth/get-auth-token?deviceId={self._device_id}&api-version=3.0"
+            f"{BASE_URL}/auth/get-auth-token-v2?deviceId={self._device_id}&api-version=3.0"
         )
         res_auth = self._session.get(
             auth_token_url,
@@ -271,8 +267,7 @@ class OrlenIDAuth(AuthMethod):
         _LOGGER.debug("Auth token response: status=%s", res_auth.status_code)
         if res_auth.status_code != 200:
             raise RuntimeError(
-                f"Auth token request failed with status {res_auth.status_code}: "
-                f"{res_auth.text[:200]}"
+                f"Auth token request failed with status {res_auth.status_code}"
             )
         token = res_auth.json().get("Token", "")
         if not token:
@@ -412,10 +407,7 @@ class OrlenIDAuth(AuthMethod):
             )
             raise
         except MfaFailedError:
-            _LOGGER.warning(
-                "OrlenID MFA failed; response snippet: %s",
-                response.text[:300].replace("\n", " "),
-            )
+            _LOGGER.warning("OrlenID MFA failed")
             raise
 
         self._session = auth._session
@@ -492,11 +484,7 @@ class OrlenIDAuth(AuthMethod):
         }
 
         response_init = self._session.post(init_url, json=init_data, timeout=30)
-        _LOGGER.debug(
-            "Init login response: status=%s, body=%s",
-            response_init.status_code,
-            response_init.text[:300],
-        )
+        _LOGGER.debug("Init login response: status=%s", response_init.status_code)
         if not response_init.ok:
             raise RuntimeError(
                 f"OrlenID init-login failed with status {response_init.status_code}"

@@ -294,3 +294,13 @@ def test_interactive_login_drops_stale_cookies_but_keeps_the_device():
 
     assert "KEYCLOAK_SESSION" not in seen["cookies"]
     assert seen["cookies"].get("pgnig-ebok-device-token") == "dev-123"
+
+
+def test_current_token_route(auth):
+    with patch.object(auth, "_session") as session:
+        session.get.return_value.status_code = 200
+        session.get.return_value.json.return_value = {"Token": "fresh"}
+        assert auth._fetch_auth_token() == "fresh"
+        assert session.get.call_args.args[0] == (
+            f"https://ebok.myorlen.pl/auth/get-auth-token-v2?deviceId={auth._device_id}&api-version=3.0"
+        )

@@ -8,7 +8,7 @@ from . import AuthMethod, AuthMethodInfo, AuthRegistry, device_id
 _LOGGER = logging.getLogger(__name__)
 
 BASE_URL = "https://ebok.myorlen.pl"
-login_url = f"{BASE_URL}/auth/login?api-version=3.0"
+login_url = f"{BASE_URL}/auth/login-v3?api-version=3.0"
 
 browser_headers = {
     'Accept': 'application/json',
@@ -54,7 +54,7 @@ class ApiLoginAuth(AuthMethod):
     def _init_session(self):
         _LOGGER.debug("Initializing session with GET %s", BASE_URL)
         resp = self._session.get(BASE_URL, timeout=30)
-        _LOGGER.debug("Session init status: %s, cookies: %s", resp.status_code, dict(self._session.cookies))
+        _LOGGER.debug("Session init status: %s", resp.status_code)
 
     def invalidate_token(self) -> None:
         """Drop in-memory API token so the next login() fetches a fresh one."""
@@ -66,7 +66,7 @@ class ApiLoginAuth(AuthMethod):
             _LOGGER.debug("Using cached auth token")
             return self._cached_token
 
-        _LOGGER.debug("Starting API login for user %s", self.username)
+        _LOGGER.debug("Starting API login")
         self._init_session()
 
         payload = {"identificator": self.username,
@@ -77,24 +77,16 @@ class ApiLoginAuth(AuthMethod):
                    "DeviceType": "Web"}
         _LOGGER.debug("Posting to %s", login_url)
         response = self._session.post(login_url, json=payload, timeout=30)
-        _LOGGER.debug("Login response status: %s, body: %s", response.status_code, response.text[:500])
         if not response.ok:
-            _LOGGER.error("Login HTTP %s: %s", response.status_code, response.text[:200])
-            raise RuntimeError(f"Login failed with status {response.status_code}: {response.text[:200]}")
+            raise RuntimeError(f"Login failed with status {response.status_code}")
         try:
             data = response.json()
-        except ValueError as e:
-            _LOGGER.error("Non-JSON login response (status %s): headers=%s, body=%s",
-                         response.status_code, dict(response.headers), response.text[:500])
+        except ValueError:
             raise RuntimeError(
-                f"Login returned non-JSON response (status {response.status_code}). "
-                f"Headers: {dict(response.headers)}. "
-                f"Body preview: {response.text[:500]}"
-            ) from e
-        token = data.get('Token')
-        if not token:
-            _LOGGER.error("Login response missing Token field: %s", data)
-            raise RuntimeError(f"Login response missing 'Token' field: {data}")
+                f"Login returned non-JSON response (status {response.status_code})"
+            ) from None
+        token = data.get("Token") if isinstance(data, dict) else None
+        if not isinstance(token, str) or not token.strip():
+            raise RuntimeError("Login response missing 'Token' field")
         self._cached_token = token
-        _LOGGER.debug("Token obtained: %s...", token[:20])
         return token

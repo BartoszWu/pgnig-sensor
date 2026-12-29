@@ -53,7 +53,7 @@ def invoice_summary(
     unpaid_invoices = list(filter(upcoming_payment_for_meter, invoices))
     sum_of_unpaid_invoices = sum(x.amount_to_pay for x in unpaid_invoices)
     next_payment_item = (
-        min(unpaid_invoices, key=lambda z: z.date) if unpaid_invoices else None
+        min(unpaid_invoices, key=lambda z: (z.paying_deadline_date.date(), z.date.date()), default=None)
     )
 
     return {

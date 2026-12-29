@@ -93,3 +93,20 @@ async def test_price_is_none_without_usable_figures(hass: HomeAssistant, invoice
     )
 
     assert PgnigCostTrackingSensor(coordinator, "12", 1).state is None
+
+
+@pytest.mark.asyncio
+async def test_payment_uses_due_date_even_when_issue_order_differs(hass: HomeAssistant):
+    coordinator = build_stub_coordinator(
+        hass,
+        invoices=[
+            make_invoice(id_pp="1", date=datetime(2026, 1, 1),
+                         paying_deadline_date=datetime(2026, 3, 5), amount_to_pay=11.0),
+            make_invoice(id_pp="1", date=datetime(2026, 2, 1),
+                         paying_deadline_date=datetime(2026, 2, 20), amount_to_pay=9.0),
+        ],
+    )
+    sensor = PgnigInvoiceSensor(coordinator, "12", 1)
+    assert sensor.state == 20.0
+    assert sensor.extra_state_attributes["next_payment_amount_to_pay"] == 9.0
+    assert sensor.extra_state_attributes["next_payment_date"] == datetime(2026, 2, 20)
